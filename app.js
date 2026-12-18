@@ -205,7 +205,7 @@ async function fileToText(file, msgEl) {
   }
   throw new Error("केवल PDF, फोटो या TXT फ़ाइल चलेगी।");
 }
-function wireFileInput(inputSel, textSel, msgSel) {
+function wireFileInput(inputSel, textSel, msgSel, append = false) {
   $(inputSel).addEventListener("change", async (e) => {
     const f = e.target.files[0];
     if (!f) return;
@@ -213,7 +213,9 @@ function wireFileInput(inputSel, textSel, msgSel) {
     try {
       const text = await fileToText(f, msgEl);
       if (!text) throw new Error("फ़ाइल से कोई पाठ नहीं मिला।");
-      $(textSel).value = text;
+      const box = $(textSel);
+      box.value = (append && box.value.trim() ? box.value.trim() + "\n\n--- अगला दस्तावेज़ ---\n\n" : "") + text;
+      e.target.value = "";
       if (textSel === "#kbText" && !$("#kbTitle").value) $("#kbTitle").value = f.name.replace(/\.[^.]+$/, "");
       setMsg(msgEl, `पाठ निकल गया (${text.length.toLocaleString("en-IN")} अक्षर) — कृपया नीचे जाँच लें।`, "ok");
     } catch (err) {
@@ -223,6 +225,7 @@ function wireFileInput(inputSel, textSel, msgSel) {
 }
 wireFileInput("#letterFile", "#letterText", "#letterFileMsg");
 wireFileInput("#kbFile", "#kbText", "#kbFileMsg");
+wireFileInput("#priorFile", "#priorText", "#priorFileMsg", true);
 
 // ---------------------------------------------------------------------
 // Knowledge base (Realtime Database: users/{uid}/docs)
@@ -342,11 +345,17 @@ STRICT RULES
 6. Do not give opinions, legal advice beyond the sources, or promise outcomes. Use neutral, formal, official tone.
 7. If SOURCES are empty or irrelevant, say so in "warnings" and produce only a minimal acknowledgement-style draft with placeholders.
 8. The draft must be ready for an officer to review and sign; never claim it has been approved.
+9. If a "PRIOR REPLY ALREADY SENT" block is present, it is the department's own earlier official position on this matter.
+   The new draft MUST stay consistent with it, build on it, and refer to it (using its number/date only if written in it),
+   without repeating it needlessly. A prior reply is a record of what was said, NOT a legal source: do not cite it as a rule.
+   If the new letter, the SOURCES, or the officer notes conflict with something stated in the prior reply, do not hide it:
+   add a clear note to "warnings" and keep the draft neutral on that point (use a placeholder for the officer to decide).
 
 OUTPUT: valid JSON only, exactly this shape (all text in the requested reply language):
 {
  "letter_type": string,
  "summary": string,                       // 2-4 lines: who wrote, what is demanded/alleged
+ "prior_reply_summary": string,           // what the prior reply already said (empty string if no prior reply given)
  "key_points": [string],                  // main allegations / directions / deadlines in the letter
  "applicable_provisions": [ { "source": "S1", "reference": string, "relevance": string } ],
  "fact_check": [ { "claim": string, "status": "supported"|"contradicted"|"not_found", "source": string, "note": string } ],
@@ -355,7 +364,7 @@ OUTPUT: valid JSON only, exactly this shape (all text in the requested reply lan
  "draft": string                          // complete formal reply: reference line, subject, body paragraphs, closing, signatory block
 }`;
 
-function buildPrompt({ letter, type, ref: letterRef, notes, lang, signer, chunks }) {
+function buildPrompt({ letter, type, ref: letterRef, notes, prior, lang, signer, chunks }) {
   const srcMap = {};
   const srcText = chunks.length
     ? chunks.map((c, i) => {
@@ -372,6 +381,9 @@ SIGNATORY: ${signer || "[पदनाम]"}
 
 === OFFICER NOTES / KNOWN FACTS ===
 ${notes || "(none)"}
+
+=== PRIOR REPLY ALREADY SENT ===
+${prior || "(none)"}
 
 === INCOMING LETTER TEXT ===
 ${letter}
@@ -397,10 +409,11 @@ $("#generateBtn").addEventListener("click", async () => {
   btn.disabled = true;
   try {
     const notes = $("#officerNotes").value.trim();
+    const prior = $("#priorText").value.trim();
     setMsg(msg, "नियम/रिकॉर्ड खोज रहा हूँ…");
-    const chunks = selectChunks(letter + " " + notes, state.docs);
+    const chunks = selectChunks(letter + " " + notes + " " + prior, state.docs);
     const { prompt, srcMap } = buildPrompt({
-      letter, notes, chunks,
+      letter, notes, prior, chunks,
       type: $("#letterType").value, ref: $("#letterRef").value.trim(),
       lang: $("#replyLang").value, signer: $("#signer").value.trim(),
     });
@@ -457,6 +470,10 @@ function renderResult() {
   if (out.missing_information?.length) card.append(h("div", { class: "alert" }, h("strong", {}, "ℹ️ उपलब्ध नहीं (ड्राफ्ट में [____] छोड़ा गया)"), bullets(out.missing_information)));
 
   card.append(section("📄 पत्र का सारांश", h("p", {}, out.summary || "—"), out.key_points?.length ? bullets(out.key_points) : null));
+
+  if (out.prior_reply_summary && out.prior_reply_summary.trim()) {
+    card.append(section("↩️ पूर्व में भेजे गए जवाब में कहा गया था", h("p", {}, out.prior_reply_summary)));
+  }
 
   if (out.applicable_provisions?.length) {
     card.append(section("⚖️ लागू नियम / प्रावधान (स्रोत सहित)",
