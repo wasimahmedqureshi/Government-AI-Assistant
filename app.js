@@ -10,6 +10,7 @@ import {
   getDatabase, ref, push, set, get, remove,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDUbP6S_9WNWtu8LqfUJsU8-sotDflnYlQ",
@@ -28,6 +29,20 @@ const firebaseConfig = {
 const MODEL_NAME = "gemini-2.5-flash";
 
 const app = initializeApp(firebaseConfig);
+
+// ---- App Check ----
+// reCAPTCHA v3 की Site key यहाँ डालें (README/चैट के चरण देखें)। खाली रहने पर App Check नहीं जुड़ेगा।
+const APPCHECK_SITE_KEY = "";
+// localhost पर टेस्ट करते समय true करें: browser console में "debug token" छपेगा,
+// उसे Console → App Check → Apps → (⋮) Manage debug tokens में जोड़ें। लाइव करते समय false रखें।
+const APPCHECK_DEBUG = false;
+if (APPCHECK_SITE_KEY) {
+  if (APPCHECK_DEBUG) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(APPCHECK_SITE_KEY),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
 const auth = getAuth(app);
 const db = getDatabase(app);
 const ai = getAI(app, { backend: new GoogleAIBackend() });
