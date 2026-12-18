@@ -32,7 +32,7 @@ const app = initializeApp(firebaseConfig);
 
 // ---- App Check ----
 // reCAPTCHA v3 की Site key यहाँ डालें (README/चैट के चरण देखें)। खाली रहने पर App Check नहीं जुड़ेगा।
-const APPCHECK_SITE_KEY = "";
+const APPCHECK_SITE_KEY = "6LfRs0ouAAAAABr1WePTxcYNmjTmvBtrjT1MohID";
 // localhost पर टेस्ट करते समय true करें: browser console में "debug token" छपेगा,
 // उसे Console → App Check → Apps → (⋮) Manage debug tokens में जोड़ें। लाइव करते समय false रखें।
 const APPCHECK_DEBUG = false;
