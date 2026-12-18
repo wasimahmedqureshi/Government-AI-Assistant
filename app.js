@@ -10,7 +10,7 @@ import {
   getDatabase, ref, push, set, get, remove,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDUbP6S_9WNWtu8LqfUJsU8-sotDflnYlQ",
@@ -39,7 +39,7 @@ const APPCHECK_DEBUG = false;
 if (APPCHECK_SITE_KEY) {
   if (APPCHECK_DEBUG) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
   initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(APPCHECK_SITE_KEY),
+    provider: new ReCaptchaEnterpriseProvider(APPCHECK_SITE_KEY),
     isTokenAutoRefreshEnabled: true,
   });
 }
