@@ -152,15 +152,42 @@ async function pdfTextLayer(file) {
   }
   return out.trim();
 }
-async function geminiOcr(file) {
-  const model = getGenerativeModel(ai, { model: MODEL_NAME, generationConfig: { temperature: 0 } });
-  const data = await fileToBase64(file);
-  const prompt =
-    "इस दस्तावेज़ में जो भी लिखा है उसे ज्यों का त्यों (मूल भाषा में) टाइप करके दो। " +
-    "कुछ भी जोड़ो, सुधारो या सारांशित मत करो। जो अक्षर पढ़ने में न आए उसकी जगह [अस्पष्ट] लिखो। " +
-    "केवल दस्तावेज़ का पाठ लौटाओ।";
-  const r = await model.generateContent([prompt, { inlineData: { mimeType: file.type || "application/pdf", data } }]);
-  return r.response.text().trim();
+// ---- OCR (browser में, Tesseract.js — Firebase AI / App Check पर निर्भर नहीं) ----
+const MAX_OCR_PAGES = 20;
+async function ocrFile(file, msgEl) {
+  if (!window.Tesseract) throw new Error("OCR लाइब्रेरी लोड नहीं हुई — इंटरनेट जाँचकर पेज रिफ्रेश करें।");
+  let current = "OCR तैयार हो रहा है (पहली बार भाषा-फ़ाइल डाउनलोड होगी)…";
+  setMsg(msgEl, current);
+  const worker = await Tesseract.createWorker("hin+eng", 1, {
+    logger: (m) => {
+      if (m.status === "recognizing text") setMsg(msgEl, `${current} ${Math.round(m.progress * 100)}%`);
+    },
+  });
+  try {
+    if (file.type.startsWith("image/")) {
+      current = "फोटो से पाठ पढ़ रहा हूँ…";
+      return (await worker.recognize(file)).data.text.trim();
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pages = Math.min(pdf.numPages, MAX_OCR_PAGES);
+    let out = "";
+    for (let i = 1; i <= pages; i++) {
+      current = `पेज ${i}/${pages} पढ़ रहा हूँ…`;
+      setMsg(msgEl, current);
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale: 2.2 });
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      out += (await worker.recognize(canvas)).data.text.trim() + "\n\n";
+    }
+    if (pdf.numPages > pages) out += `\n[नोट: केवल पहले ${pages} पेज पढ़े गए]`;
+    return out.trim();
+  } finally {
+    await worker.terminate();
+  }
 }
 async function fileToText(file, msgEl) {
   if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Error(`फ़ाइल ${MAX_FILE_MB} MB से बड़ी है।`);
@@ -170,12 +197,11 @@ async function fileToText(file, msgEl) {
     let t = "";
     try { t = await pdfTextLayer(file); } catch (_) { /* fall through to OCR */ }
     if (t.replace(/\s/g, "").length > 80) return t;
-    setMsg(msgEl, "स्कैन की हुई PDF लगती है — AI से पढ़वा रहा हूँ…");
-    return await geminiOcr(file);
+    setMsg(msgEl, "स्कैन की हुई PDF लगती है — OCR से पढ़ रहा हूँ…");
+    return await ocrFile(file, msgEl);
   }
   if (file.type.startsWith("image/")) {
-    setMsg(msgEl, "फोटो से पाठ पढ़ रहा हूँ…");
-    return await geminiOcr(file);
+    return await ocrFile(file, msgEl);
   }
   throw new Error("केवल PDF, फोटो या TXT फ़ाइल चलेगी।");
 }
