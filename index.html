@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Government AI Assistant — सरकारी पत्राचार सहायक</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+
+  <!-- ================= LOGIN ================= -->
+  <section id="loginScreen" class="login-wrap hidden">
+    <form id="loginForm" class="card login-card">
+      <div class="emblem">🏛️</div>
+      <h1>Government AI Assistant</h1>
+      <p class="muted">आदेश, पत्र, नोटिस व शिकायतों का तथ्य-आधारित जवाब ड्राफ्ट करने वाला सहायक</p>
+      <label>ईमेल
+        <input type="email" id="loginEmail" required autocomplete="username" />
+      </label>
+      <label>पासवर्ड
+        <input type="password" id="loginPassword" required autocomplete="current-password" />
+      </label>
+      <button type="submit" class="btn primary block">लॉगिन करें</button>
+      <button type="button" id="resetBtn" class="btn link">पासवर्ड भूल गए?</button>
+      <p id="loginMsg" class="msg"></p>
+    </form>
+  </section>
+
+  <!-- ================= APP ================= -->
+  <div id="appScreen" class="hidden">
+    <header class="topbar">
+      <div class="brand">🏛️ <span>Government AI Assistant</span></div>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="draftTab">✍️ नया जवाब ड्राफ्ट</button>
+        <button class="tab" data-tab="kbTab">📚 नियम / रिकॉर्ड</button>
+        <button class="tab" data-tab="savedTab">🗂️ सहेजे ड्राफ्ट</button>
+      </nav>
+      <div class="user">
+        <span id="userEmail" class="muted small"></span>
+        <button id="logoutBtn" class="btn small">लॉगआउट</button>
+      </div>
+    </header>
+
+    <main class="container">
+
+      <!-- ===== TAB 1: DRAFT ===== -->
+      <section id="draftTab" class="tabpane">
+        <div class="grid two">
+          <div class="card">
+            <h2>1. प्राप्त पत्र / आदेश</h2>
+            <div class="row">
+              <label>प्रकार
+                <select id="letterType">
+                  <option>आदेश</option>
+                  <option>पत्र</option>
+                  <option>नोटिस</option>
+                  <option>स्पष्टीकरण की माँग</option>
+                  <option>शिकायत</option>
+                  <option>अन्य</option>
+                </select>
+              </label>
+              <label>पत्र क्रमांक / दिनांक (वैकल्पिक)
+                <input type="text" id="letterRef" placeholder="जैसे: 123/2026, दि. 10.12.2026" />
+              </label>
+            </div>
+
+            <label>फ़ाइल अपलोड (PDF / फोटो / TXT)
+              <input type="file" id="letterFile" accept=".pdf,.txt,image/*" />
+            </label>
+            <p id="letterFileMsg" class="msg small"></p>
+
+            <label>पत्र का पाठ (अपलोड से अपने-आप भरेगा, या सीधे पेस्ट करें — भेजने से पहले जाँच लें)
+              <textarea id="letterText" rows="12" placeholder="यहाँ पत्र / नोटिस / शिकायत का पूरा पाठ…"></textarea>
+            </label>
+
+            <h2>2. अधिकारी के निर्देश / ज्ञात तथ्य (वैकल्पिक)</h2>
+            <label>जवाब में क्या रखना है, कौन-से तथ्य आपको पता हैं
+              <textarea id="officerNotes" rows="4" placeholder="जैसे: प्रकरण दि. 05.11.2026 को निस्तारित हो चुका है; जवाब संक्षिप्त रखें…"></textarea>
+            </label>
+
+            <div class="row">
+              <label>जवाब की भाषा
+                <select id="replyLang">
+                  <option value="hi">हिंदी</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+              <label>हस्ताक्षरकर्ता / पदनाम
+                <input type="text" id="signer" placeholder="जैसे: सहायक कलक्टर (फास्ट ट्रैक), निवाई" />
+              </label>
+            </div>
+
+            <button id="generateBtn" class="btn primary block">🔍 पढ़ें, जाँचें और ड्राफ्ट बनाएँ</button>
+            <p id="genMsg" class="msg"></p>
+            <p class="muted small">AI केवल आपके "नियम / रिकॉर्ड" में जोड़े दस्तावेज़ों से उत्तर बनाता है। जो जानकारी वहाँ नहीं मिलती, वह ड्राफ्ट में खाली स्थान [____] के रूप में छोड़ी जाती है।</p>
+          </div>
+
+          <div id="resultCol">
+            <div id="resultEmpty" class="card empty">
+              <p>बाईं ओर पत्र जोड़कर "ड्राफ्ट बनाएँ" दबाएँ।<br />यहाँ सारांश, लागू नियम, तथ्य-जाँच और जवाब का ड्राफ्ट दिखेगा।</p>
+            </div>
+            <div id="result" class="hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TAB 2: KNOWLEDGE BASE ===== -->
+      <section id="kbTab" class="tabpane hidden">
+        <div class="grid two">
+          <div class="card">
+            <h2>नया दस्तावेज़ जोड़ें</h2>
+            <p class="muted small">अधिनियम/नियम, शासन के परिपत्र-आदेश, पुराने निर्णय, केस/सरकारी रिकॉर्ड — जो भी जवाब का आधार बनेगा।</p>
+            <label>शीर्षक
+              <input type="text" id="kbTitle" placeholder="जैसे: राजस्थान भू-राजस्व अधिनियम 1956 — धारा 82" />
+            </label>
+            <label>श्रेणी
+              <select id="kbCategory">
+                <option>अधिनियम / नियम</option>
+                <option>शासन आदेश / परिपत्र</option>
+                <option>सरकारी / केस रिकॉर्ड</option>
+                <option>पूर्व निर्णय / पूर्व पत्राचार</option>
+                <option>अन्य</option>
+              </select>
+            </label>
+            <label>फ़ाइल से पाठ निकालें (PDF / फोटो / TXT)
+              <input type="file" id="kbFile" accept=".pdf,.txt,image/*" />
+            </label>
+            <p id="kbFileMsg" class="msg small"></p>
+            <label>पाठ (सहेजने से पहले जाँच लें)
+              <textarea id="kbText" rows="12" placeholder="दस्तावेज़ का पूरा पाठ यहाँ…"></textarea>
+            </label>
+            <button id="kbSaveBtn" class="btn primary block">💾 ज्ञान-आधार में सहेजें</button>
+            <p id="kbMsg" class="msg"></p>
+          </div>
+
+          <div class="card">
+            <h2>मेरे दस्तावेज़ <span id="kbCount" class="badge">0</span></h2>
+            <div id="kbList" class="list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TAB 3: SAVED ===== -->
+      <section id="savedTab" class="tabpane hidden">
+        <div class="card">
+          <h2>सहेजे गए ड्राफ्ट <span id="savedCount" class="badge">0</span></h2>
+          <div id="savedList" class="list"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="printArea"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
